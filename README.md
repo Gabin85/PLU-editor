@@ -54,10 +54,6 @@ Le fichier est alors disponible sur la clé USB, prêt à être ouvert dans `plu
 - **Téléchargez le PDF** (format A4, un tableau Nom/PLU par catégorie, jamais deux catégories sur une même page) via l'impression du navigateur.
 - **Sauvegardez/rechargez votre sélection** (catégories, affectations, renommages) dans un fichier `.json` séparé, pour reprendre le travail plus tard.
 
-## Fichiers d'exemple
-
-`COUCOU - Copie.plu` et `NUL - Copie.plu` sont des exports réels utilisés pour développer et tester ces outils — utiles pour se familiariser avec l'interface avant de charger vos propres fichiers.
-
 ## Limites connues
 
 - Les modèles enregistrés via "Gérer les modèles" sont propres au navigateur utilisé (stockage local) ; utilisez "Télécharger cette page avec ces modèles" pour les rendre permanents et portables.
