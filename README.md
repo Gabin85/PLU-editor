@@ -6,6 +6,8 @@
 
 Deux outils web autonomes pour gérer les produits (PLU) d'une balance de pesée **Avery Berkel M-Series** (protocole 9100), sans connexion internet, sans installation et sans droits administrateur — juste un navigateur.
 
+Testé concrètement sur des balances **Avery Berkel série XS**.
+
 | Fichier | Rôle |
 |---|---|
 | `plu-editor.html` | Éditer le fichier PLU exporté de la balance : modifier, créer, copier, supprimer des produits, avec des modèles réutilisables. |
@@ -17,7 +19,21 @@ Aucune donnée ne quitte votre ordinateur : tout le traitement se fait localemen
 
 1. Copiez tout le dossier (les deux fichiers `.html`, éventuellement vos fichiers `.plu`) sur une clé USB ou directement sur le poste de travail.
 2. Double-cliquez sur `plu-editor.html` (ou `plu-poster-generator.html`) pour l'ouvrir avec n'importe quel navigateur déjà installé (Chrome, Firefox, Edge...).
-3. Chargez votre fichier PLU récupéré depuis la balance (voir le bouton **"Guide d'utilisation"** dans `plu-editor.html` pour la procédure complète sur la balance elle-même : export, import, en cas d'erreur).
+3. Récupérez le fichier PLU depuis la balance (voir ci-dessous), puis chargez-le dans l'outil.
+
+Le bouton **"Guide d'utilisation"** dans `plu-editor.html` détaille aussi cette procédure, ainsi que le renvoi du fichier modifié et la marche à suivre en cas d'erreur ou de plantage de la balance.
+
+## Récupérer le fichier PLU depuis la balance (export)
+
+1. Insérez une clé USB **formatée en FAT ou FAT32** dans l'emplacement prévu pour le rouleau de papier.
+2. Appuyez sur le bouton **POWER / TRIANGLE** pour ouvrir le menu *Manager*, puis validez avec **ENTRÉE**.
+3. Dans le menu de navigation, sélectionnez **6. Sauvegarde USB**.
+4. Puis **1. Sauvegarde fichier**.
+5. Puis **1. Produits**.
+6. Tapez un nom de fichier au clavier et validez avec **ENTRÉE**. Gardez un nom court (8 caractères maximum, sans espace ni accent) : certaines balances refusent les noms trop longs ou trop particuliers.
+7. `CHARGEMENT...` s'affiche jusqu'à la fin de l'opération.
+
+Le fichier est alors disponible sur la clé USB, prêt à être ouvert dans `plu-editor.html` ou `plu-poster-generator.html`.
 
 ## `plu-editor.html` — Éditeur de produits
 
