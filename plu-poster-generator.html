@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Générateur d'affiches PLU</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; margin: 0; background: #f2f3f5; color: #222; }
+  header { background: #1f3a5f; color: #fff; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  header h1 { margin: 0; font-size: 18px; }
+  #toolbar { background: #fff; padding: 12px 20px; border-bottom: 1px solid #ccc; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  #toolbar input[type=file] { max-width: 240px; }
+  #status { padding: 8px 20px; font-size: 13px; color: #444; }
+  #status.error { color: #a00; font-weight: bold; }
+  main { padding: 12px 20px 40px; }
+  button { cursor: pointer; border: 1px solid #1f3a5f; background: #1f3a5f; color: #fff; padding: 6px 12px; border-radius: 4px; font-size: 13px; }
+  button.secondary { background: #fff; color: #1f3a5f; }
+  button.danger { background: #a00; border-color: #a00; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  select, input[type=text], input[type=search] { padding: 5px 7px; border: 1px solid #bbb; border-radius: 4px; font-size: 13px; }
+  .panel { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 12px 16px; margin-bottom: 14px; }
+  .panel h2 { margin: 0 0 10px; font-size: 15px; color: #1f3a5f; }
+  .cat-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .cat-row input[type=text] { flex: 1; max-width: 260px; }
+  .cat-add-row { display: flex; gap: 8px; margin-top: 8px; }
+  table.products { border-collapse: collapse; width: 100%; background: #fff; margin-top: 4px; }
+  table.products th, table.products td { border: 1px solid #ddd; padding: 6px 8px; font-size: 13px; text-align: left; vertical-align: top; }
+  table.products th { background: #e8ecf1; position: sticky; top: 0; }
+  table.products td.num { text-align: right; white-space: nowrap; }
+  .radio-group { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .radio-group label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
+  .name-edit { display: flex; align-items: center; gap: 4px; }
+  .name-edit input { flex: 1; min-width: 160px; }
+  .name-edit.renamed input { border-color: #1f3a5f; background: #eef3fa; }
+  .name-edit button { padding: 3px 7px; }
+  #pager { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .hidden { display: none !important; }
+  .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+  /* Zone imprimée : masquée à l'écran, visible uniquement à l'impression/export PDF */
+  #printArea { display: none; }
+  @media print {
+    body > *:not(#printArea) { display: none !important; }
+    #printArea { display: block !important; }
+    .poster-category { break-before: page; }
+    .poster-category:first-child { break-before: auto; }
+    .poster-category h2 { font-size: 16pt; margin: 0 0 8pt; }
+    table.poster-table { width: 100%; border-collapse: collapse; }
+    table.poster-table th, table.poster-table td { border: 1px solid #000; padding: 4pt 8pt; text-align: left; font-size: 11pt; }
+    table.poster-table th { background: #eee; }
+    @page { size: A4; margin: 15mm; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Générateur d'affiches PLU</h1>
+</header>
+
+<div id="toolbar">
+  <input type="file" id="fileInput" accept=".plu,.xml">
+  <label style="display:flex;align-items:center;gap:6px">Rayon (Department) :
+    <select id="deptSelect" disabled></select>
+  </label>
+  <input type="search" id="search" placeholder="Rechercher (PLU ou nom)…" disabled style="min-width:220px">
+  <label style="display:flex;align-items:center;gap:6px;font-size:13px">
+    <input type="checkbox" id="hideZeroPrice" checked disabled> Masquer les produits à 0,00 €
+  </label>
+</div>
+<div id="status">Chargez un fichier .plu ou .xml pour commencer.</div>
+
+<main>
+  <div class="panel" id="categoriesPanel">
+    <h2>Catégories</h2>
+    <div id="categoriesList"></div>
+    <div class="cat-add-row">
+      <input type="text" id="newCategoryName" placeholder="Nom de la nouvelle catégorie" disabled style="min-width:240px">
+      <button type="button" id="addCategoryBtn" class="secondary" disabled>+ Ajouter une catégorie</button>
+    </div>
+  </div>
+
+  <table class="products hidden" id="productsTable">
+    <thead>
+      <tr><th>PLU</th><th>Nom</th><th>Prix (€)</th><th>Grammage (g)</th><th>Catégorie</th></tr>
+    </thead>
+    <tbody id="productsTableBody"></tbody>
+  </table>
+  <div id="pager" class="hidden">
+    <button id="prevPage" class="secondary">◀ Précédent</button>
+    <span id="pageInfo"></span>
+    <button id="nextPage" class="secondary">Suivant ▶</button>
+  </div>
+
+  <div class="toolbar-actions">
+    <button type="button" id="downloadPdfBtn" disabled>Télécharger le PDF</button>
+    <button type="button" id="saveSelectionBtn" class="secondary" disabled>Sauvegarder la sélection (JSON)</button>
+    <button type="button" id="loadSelectionInputBtn" class="secondary" disabled>Charger une sélection (JSON)</button>
+    <input type="file" id="loadSelectionInput" accept=".json" class="hidden">
+  </div>
+</main>
+
+<div id="printArea"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var xmlDoc = null;
+  var namespaceURI = null;
+  var departments = [];
+  var currentDept = null;
+  var categories = [];      // { id, name }
+  var assignments = {};     // PLU (string) -> categoryId
+  var renames = {};         // PLU (string) -> nom personnalisé pour l'affiche (n'affecte pas le fichier .plu)
+  var categoryCounter = 0;
+  var pageSize = 100;
+  var currentPage = 0;
+
+  function firstByTag(parent, tag) {
+    var els = parent.getElementsByTagName(tag);
+    return els.length ? els[0] : null;
+  }
+  function byRef(parent, tag, ref) {
+    var els = parent.getElementsByTagName(tag);
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].getAttribute("Ref") === String(ref)) return els[i];
+    }
+    return null;
+  }
+  function getName(p) {
+    var t = byRef(firstByTag(p, "Texts"), "Text", 0);
+    return t ? t.getAttribute("Val") : "";
+  }
+  function getDisplayName(p) {
+    var num = p.getAttribute("Number");
+    return (renames[num] !== undefined && renames[num] !== "") ? renames[num] : getName(p);
+  }
+  function getPrice(p) {
+    var el = firstByTag(p, "StandardPrice");
+    var v = el ? parseInt(el.getAttribute("Val"), 10) : 0;
+    return (v || 0) / 100;
+  }
+  function getWeight(p) {
+    var el = firstByTag(p, "NetWeight");
+    return el ? el.getAttribute("Val") : "0";
+  }
+  function esc(s) {
+    var d = document.createElement("div");
+    d.textContent = s == null ? "" : s;
+    return d.innerHTML;
+  }
+
+  // ---------- Chargement du fichier PLU ----------
+  var fileInput = document.getElementById("fileInput");
+  var statusEl = document.getElementById("status");
+  var deptSelect = document.getElementById("deptSelect");
+  var searchInput = document.getElementById("search");
+  var hideZeroPrice = document.getElementById("hideZeroPrice");
+  var productsTable = document.getElementById("productsTable");
+  var productsTableBody = document.getElementById("productsTableBody");
+  var pager = document.getElementById("pager");
+  var newCategoryName = document.getElementById("newCategoryName");
+  var addCategoryBtn = document.getElementById("addCategoryBtn");
+  var downloadPdfBtn = document.getElementById("downloadPdfBtn");
+  var saveSelectionBtn = document.getElementById("saveSelectionBtn");
+  var loadSelectionInputBtn = document.getElementById("loadSelectionInputBtn");
+  var loadSelectionInput = document.getElementById("loadSelectionInput");
+
+  fileInput.addEventListener("change", function (e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var text = reader.result;
+        var parser = new DOMParser();
+        var doc = parser.parseFromString(text, "application/xml");
+        var errorNode = doc.getElementsByTagName("parsererror")[0];
+        if (errorNode) throw new Error("Le fichier n'est pas un XML valide.");
+        xmlDoc = doc;
+        namespaceURI = xmlDoc.documentElement.namespaceURI;
+        departments = Array.prototype.slice.call(xmlDoc.getElementsByTagName("Department"));
+        if (!departments.length) throw new Error("Aucun élément <Department> trouvé dans ce fichier.");
+        populateDeptSelect();
+        currentDept = departments[0];
+        currentPage = 0;
+        assignments = {};
+        setStatus(departments.length + " rayon(s) chargé(s) depuis " + file.name + ".");
+        enableUI(true);
+        renderTable();
+      } catch (err) {
+        xmlDoc = null;
+        enableUI(false);
+        setStatus("Erreur : " + err.message, true);
+      }
+    };
+    reader.readAsText(file, "UTF-8");
+  });
+
+  function enableUI(on) {
+    deptSelect.disabled = !on;
+    searchInput.disabled = !on;
+    hideZeroPrice.disabled = !on;
+    newCategoryName.disabled = !on;
+    addCategoryBtn.disabled = !on;
+    downloadPdfBtn.disabled = !on;
+    saveSelectionBtn.disabled = !on;
+    loadSelectionInputBtn.disabled = !on;
+    productsTable.classList.toggle("hidden", !on);
+    pager.classList.toggle("hidden", !on);
+  }
+  function setStatus(msg, isError) {
+    statusEl.textContent = msg;
+    statusEl.classList.toggle("error", !!isError);
+  }
+  function populateDeptSelect() {
+    deptSelect.innerHTML = "";
+    departments.forEach(function (d, i) {
+      var opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = "Rayon " + d.getAttribute("Number");
+      deptSelect.appendChild(opt);
+    });
+  }
+  deptSelect.addEventListener("change", function () {
+    currentDept = departments[parseInt(deptSelect.value, 10)];
+    currentPage = 0;
+    renderTable();
+  });
+  searchInput.addEventListener("input", function () { currentPage = 0; renderTable(); });
+  hideZeroPrice.addEventListener("change", function () { currentPage = 0; renderTable(); });
+
+  // ---------- Catégories ----------
+  function renderCategoriesList() {
+    var list = document.getElementById("categoriesList");
+    list.innerHTML = "";
+    categories.forEach(function (cat, idx) {
+      var row = document.createElement("div");
+      row.className = "cat-row";
+
+      var input = document.createElement("input");
+      input.type = "text";
+      input.value = cat.name;
+      input.addEventListener("input", function () { cat.name = input.value.trim() || cat.name; renderTable(); });
+      row.appendChild(input);
+
+      var upBtn = document.createElement("button");
+      upBtn.type = "button"; upBtn.className = "secondary"; upBtn.textContent = "▲";
+      upBtn.disabled = idx === 0;
+      upBtn.addEventListener("click", function () {
+        categories.splice(idx - 1, 0, categories.splice(idx, 1)[0]);
+        renderCategoriesList(); renderTable();
+      });
+      row.appendChild(upBtn);
+
+      var downBtn = document.createElement("button");
+      downBtn.type = "button"; downBtn.className = "secondary"; downBtn.textContent = "▼";
+      downBtn.disabled = idx === categories.length - 1;
+      downBtn.addEventListener("click", function () {
+        categories.splice(idx + 1, 0, categories.splice(idx, 1)[0]);
+        renderCategoriesList(); renderTable();
+      });
+      row.appendChild(downBtn);
+
+      var delBtn = document.createElement("button");
+      delBtn.type = "button"; delBtn.className = "danger"; delBtn.textContent = "Supprimer";
+      delBtn.addEventListener("click", function () {
+        if (!confirm("Supprimer la catégorie \"" + cat.name + "\" ? Les produits qui lui étaient affectés repasseront à \"Ne pas inclure\".")) return;
+        Object.keys(assignments).forEach(function (plu) { if (assignments[plu] === cat.id) delete assignments[plu]; });
+        categories.splice(idx, 1);
+        renderCategoriesList(); renderTable();
+      });
+      row.appendChild(delBtn);
+
+      list.appendChild(row);
+    });
+  }
+  addCategoryBtn.addEventListener("click", function () {
+    var name = newCategoryName.value.trim();
+    if (!name) return;
+    categoryCounter++;
+    categories.push({ id: "cat" + categoryCounter, name: name });
+    newCategoryName.value = "";
+    renderCategoriesList();
+    renderTable();
+  });
+  newCategoryName.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); addCategoryBtn.click(); }
+  });
+
+  // ---------- Tableau des produits ----------
+  function getProducts() {
+    if (!currentDept) return [];
+    return Array.prototype.slice.call(currentDept.getElementsByTagName("Product"));
+  }
+  function filteredProducts() {
+    var q = searchInput.value.trim().toLowerCase();
+    var products = getProducts();
+    if (hideZeroPrice.checked) {
+      products = products.filter(function (p) { return getPrice(p) !== 0; });
+    }
+    if (q) {
+      products = products.filter(function (p) {
+        var num = p.getAttribute("Number") || "";
+        return num.toLowerCase().indexOf(q) !== -1 ||
+          getName(p).toLowerCase().indexOf(q) !== -1 ||
+          getDisplayName(p).toLowerCase().indexOf(q) !== -1;
+      });
+    }
+    return products;
+  }
+
+  function renderTable() {
+    var products = filteredProducts();
+    products.sort(function (a, b) { return parseInt(a.getAttribute("Number"), 10) - parseInt(b.getAttribute("Number"), 10); });
+    var totalPages = Math.max(1, Math.ceil(products.length / pageSize));
+    if (currentPage >= totalPages) currentPage = totalPages - 1;
+    var start = currentPage * pageSize;
+    var pageItems = products.slice(start, start + pageSize);
+
+    productsTableBody.innerHTML = "";
+    pageItems.forEach(function (p) {
+      var num = p.getAttribute("Number");
+      var tr = document.createElement("tr");
+      tr.innerHTML =
+        "<td class='num'>" + esc(num) + "</td>" +
+        "<td></td>" +
+        "<td class='num'>" + getPrice(p).toFixed(2) + "</td>" +
+        "<td class='num'>" + esc(getWeight(p)) + "</td>" +
+        "<td></td>";
+      var nameCell = tr.children[1];
+      var originalName = getName(p);
+      var nameWrap = document.createElement("div");
+      nameWrap.className = "name-edit";
+      var nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.value = getDisplayName(p);
+      nameInput.title = "Nom d'origine : " + originalName;
+      nameInput.addEventListener("input", function () {
+        var v = nameInput.value.trim();
+        if (!v || v === originalName) delete renames[num];
+        else renames[num] = v;
+        nameWrap.classList.toggle("renamed", renames[num] !== undefined);
+      });
+      nameWrap.classList.toggle("renamed", renames[num] !== undefined);
+      var resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "secondary";
+      resetBtn.title = "Revenir au nom d'origine";
+      resetBtn.textContent = "↺";
+      resetBtn.addEventListener("click", function () {
+        delete renames[num];
+        nameInput.value = originalName;
+        nameWrap.classList.remove("renamed");
+      });
+      nameWrap.appendChild(nameInput);
+      nameWrap.appendChild(resetBtn);
+      nameCell.appendChild(nameWrap);
+
+      var radioCell = tr.lastElementChild;
+      var group = document.createElement("div");
+      group.className = "radio-group";
+      var current = assignments[num] || "";
+
+      var noneLabel = document.createElement("label");
+      var noneRadio = document.createElement("input");
+      noneRadio.type = "radio"; noneRadio.name = "cat_" + num; noneRadio.value = "";
+      noneRadio.checked = current === "";
+      noneRadio.addEventListener("change", function () { delete assignments[num]; });
+      noneLabel.appendChild(noneRadio);
+      noneLabel.appendChild(document.createTextNode(" Ne pas inclure"));
+      group.appendChild(noneLabel);
+
+      categories.forEach(function (cat) {
+        var label = document.createElement("label");
+        var radio = document.createElement("input");
+        radio.type = "radio"; radio.name = "cat_" + num; radio.value = cat.id;
+        radio.checked = current === cat.id;
+        radio.addEventListener("change", function () { assignments[num] = cat.id; });
+        label.appendChild(radio);
+        label.appendChild(document.createTextNode(" " + cat.name));
+        group.appendChild(label);
+      });
+
+      radioCell.appendChild(group);
+      productsTableBody.appendChild(tr);
+    });
+
+    document.getElementById("pageInfo").textContent =
+      "Page " + (currentPage + 1) + " / " + totalPages + " — " + products.length + " produit(s)";
+    document.getElementById("prevPage").disabled = currentPage <= 0;
+    document.getElementById("nextPage").disabled = currentPage >= totalPages - 1;
+  }
+  document.getElementById("prevPage").addEventListener("click", function () { if (currentPage > 0) { currentPage--; renderTable(); } });
+  document.getElementById("nextPage").addEventListener("click", function () { currentPage++; renderTable(); });
+
+  // ---------- Génération du PDF (impression) ----------
+  downloadPdfBtn.addEventListener("click", function () {
+    var byCategory = {};
+    categories.forEach(function (cat) { byCategory[cat.id] = []; });
+    getProducts().forEach(function (p) {
+      var num = p.getAttribute("Number");
+      var catId = assignments[num];
+      if (catId && byCategory[catId]) byCategory[catId].push({ num: num, name: getDisplayName(p) });
+    });
+
+    var nonEmptyCategories = categories.filter(function (cat) { return byCategory[cat.id].length > 0; });
+    if (!nonEmptyCategories.length) {
+      alert("Aucun produit n'est affecté à une catégorie. Sélectionnez au moins un produit avant de générer le PDF.");
+      return;
+    }
+
+    var printArea = document.getElementById("printArea");
+    printArea.innerHTML = "";
+    nonEmptyCategories.forEach(function (cat) {
+      var items = byCategory[cat.id].slice().sort(function (a, b) { return a.name.localeCompare(b.name, "fr"); });
+      var section = document.createElement("div");
+      section.className = "poster-category";
+      var rows = items.map(function (it) {
+        return "<tr><td>" + esc(it.name) + "</td><td>" + esc(it.num) + "</td></tr>";
+      }).join("");
+      section.innerHTML =
+        "<h2>" + esc(cat.name) + "</h2>" +
+        "<table class='poster-table'><thead><tr><th>Nom</th><th>PLU</th></tr></thead><tbody>" + rows + "</tbody></table>";
+      printArea.appendChild(section);
+    });
+
+    window.print();
+  });
+
+  // ---------- Sauvegarde / chargement de la sélection ----------
+  saveSelectionBtn.addEventListener("click", function () {
+    var data = { version: 2, categories: categories, assignments: assignments, renames: renames };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "selection-affiches.json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  });
+
+  loadSelectionInputBtn.addEventListener("click", function () { loadSelectionInput.click(); });
+  loadSelectionInput.addEventListener("change", function (e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(reader.result);
+        if (!data || !Array.isArray(data.categories) || typeof data.assignments !== "object") {
+          throw new Error("Format de fichier de sélection invalide.");
+        }
+        categories = data.categories.map(function (c) { return { id: c.id, name: c.name }; });
+        categoryCounter = categories.length;
+        assignments = Object.assign({}, data.assignments);
+        renames = Object.assign({}, data.renames || {});
+        renderCategoriesList();
+        renderTable();
+        setStatus("Sélection chargée depuis " + file.name + ".");
+      } catch (err) {
+        setStatus("Erreur lors du chargement de la sélection : " + err.message, true);
+      }
+    };
+    reader.readAsText(file, "UTF-8");
+    loadSelectionInput.value = "";
+  });
+})();
+</script>
+</body>
+</html>

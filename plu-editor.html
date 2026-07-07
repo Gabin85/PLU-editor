@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Éditeur PLU (Avery Berkel M-Series)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; margin: 0; background: #f2f3f5; color: #222; }
+  header { background: #1f3a5f; color: #fff; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  header h1 { margin: 0; font-size: 18px; }
+  .header-actions { display: flex; gap: 8px; }
+  .header-actions button { background: #fff; color: #1f3a5f; border-color: #fff; }
+  .guide h2 { color: #1f3a5f; font-size: 16px; margin-top: 22px; }
+  .guide h2:first-child { margin-top: 0; }
+  .guide ol { padding-left: 22px; }
+  .guide li { margin-bottom: 6px; }
+  .guide code { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; }
+  .warn { background: #fdecea; border-left: 4px solid #c00; padding: 8px 12px; margin: 10px 0; }
+  .templates-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .templates-table th, .templates-table td { border: 1px solid #ddd; padding: 6px 8px; font-size: 13px; text-align: left; }
+  .templates-table th:first-child, .templates-table td:first-child { width: 32%; }
+  .templates-table input { width: 100%; padding: 4px 6px; border: 1px solid #bbb; border-radius: 4px; font-size: 13px; box-sizing: border-box; }
+  #toolbar { background: #fff; padding: 12px 20px; border-bottom: 1px solid #ccc; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  #toolbar input[type=file] { max-width: 260px; }
+  #status { padding: 8px 20px; font-size: 13px; color: #444; }
+  #status.error { color: #a00; font-weight: bold; }
+  main { padding: 12px 20px 40px; }
+  .row-flex { display: flex; gap: 8px; align-items: center; }
+  button { cursor: pointer; border: 1px solid #1f3a5f; background: #1f3a5f; color: #fff; padding: 6px 12px; border-radius: 4px; font-size: 13px; }
+  button.secondary { background: #fff; color: #1f3a5f; }
+  button.danger { background: #a00; border-color: #a00; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  select, input[type=text], input[type=number], input[type=search] { padding: 5px 7px; border: 1px solid #bbb; border-radius: 4px; font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; background: #fff; margin-top: 10px; }
+  th, td { border: 1px solid #ddd; padding: 6px 8px; font-size: 13px; text-align: left; }
+  th { background: #e8ecf1; position: sticky; top: 0; }
+  tr:hover td { background: #f5f8ff; }
+  td.num { text-align: right; }
+  td.actions { white-space: nowrap; }
+  td.actions button { margin-right: 4px; padding: 3px 8px; }
+  #pager { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .hidden { display: none !important; }
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center; padding: 30px 12px; overflow: auto; z-index: 50; }
+  .modal { background: #fff; border-radius: 6px; width: 100%; max-width: 780px; padding: 18px 22px; }
+  .modal h2 { margin-top: 0; font-size: 16px; }
+  fieldset { border: 1px solid #ccc; border-radius: 5px; margin-bottom: 14px; }
+  legend { font-weight: bold; font-size: 13px; padding: 0 6px; color: #1f3a5f; }
+  .field-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 16px; }
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field label { font-size: 12px; color: #444; }
+  .field textarea { min-height: 50px; font-family: inherit; font-size: 13px; padding: 5px 7px; border: 1px solid #bbb; border-radius: 4px; }
+  #field_text2 { min-height: 140px; }
+  .field.checkbox { flex-direction: row; align-items: center; gap: 6px; }
+  .field.highlight label { color: #c00; font-weight: bold; }
+  .field.highlight input, .field.highlight textarea { border: 2px solid #c00; }
+  .group-note { margin: 0 0 10px; font-size: 12px; font-style: italic; color: #666; }
+  details { border: 1px solid #ccc; border-radius: 5px; margin-bottom: 14px; padding: 4px 10px; }
+  details fieldset { margin: 10px 0; }
+  details summary { cursor: pointer; font-weight: bold; font-size: 13px; color: #1f3a5f; padding: 6px 0; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+  .field.full { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Éditeur PLU — fichiers balance Avery Berkel M-Series (.plu / XML)</h1>
+  <div class="header-actions">
+    <button id="guideBtn" class="secondary">Guide d'utilisation</button>
+    <button id="manageTemplatesBtn" class="secondary">Gérer les modèles</button>
+  </div>
+</header>
+
+<div id="toolbar">
+  <input type="file" id="fileInput" accept=".plu,.xml">
+  <label class="row-flex">Rayon (Department) :
+    <select id="deptSelect" disabled></select>
+  </label>
+  <input type="search" id="search" placeholder="Rechercher (PLU, libellé ou libellé étiquette)…" disabled style="min-width:260px">
+  <button id="addBtn" class="secondary" disabled>+ Ajouter un produit</button>
+  <span style="flex:1"></span>
+  <input type="text" id="downloadName" placeholder="nom_du_fichier.plu" disabled style="min-width:220px">
+  <button id="downloadBtn" disabled>Télécharger le fichier modifié</button>
+</div>
+<div id="filenameWarning" class="warn hidden" style="margin:0 20px;font-size:13px">⚠️ Ce nom risque d'être refusé par la balance : certaines balances n'acceptent que 8 caractères (avant l'extension), sans espace ni accent. Nom proposé sans risque : <strong id="filenameSuggestion"></strong></div>
+<div id="status">Chargez un fichier .plu ou .xml pour commencer.</div>
+
+<main>
+  <table id="table" class="hidden">
+    <thead>
+      <tr>
+        <th>PLU</th><th>Nom</th><th>Prix (€)</th><th>Poids (g)</th><th>Code-barre</th><th></th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <div id="pager" class="hidden">
+    <button id="prevPage" class="secondary">◀ Précédent</button>
+    <span id="pageInfo"></span>
+    <button id="nextPage" class="secondary">Suivant ▶</button>
+  </div>
+</main>
+
+<div id="modalOverlay" class="overlay hidden">
+  <div class="modal">
+    <h2 id="modalTitle">Produit</h2>
+    <form id="productForm"></form>
+  </div>
+</div>
+
+<div id="guideOverlay" class="overlay hidden">
+  <div class="modal guide">
+    <h2>À quoi sert cet outil ?</h2>
+    <p>Cette page permet de modifier facilement les produits (PLU) de votre balance — nom, prix, poids, code-barre — sans compétence informatique particulière et sans connexion internet. Le principe en 3 étapes : <strong>1)</strong> récupérez le fichier produits de votre balance sur une clé USB, <strong>2)</strong> ouvrez-le dans cet éditeur pour le modifier, <strong>3)</strong> renvoyez le fichier modifié sur la balance avec la même clé USB. Les deux sections ci-dessous détaillent comment faire sur la balance elle-même.</p>
+
+    <h2>Récupérer le fichier PLU depuis la balance (export)</h2>
+    <ol>
+      <li>Insérez une clé USB <strong>formatée en FAT ou FAT32</strong> dans l'emplacement prévu pour le rouleau de papier.</li>
+      <li>Appuyez sur le bouton <strong>POWER / TRIANGLE</strong> pour ouvrir le menu <em>Manager</em>, puis validez avec <strong>ENTRÉE</strong>.</li>
+      <li>Dans le menu de navigation, sélectionnez <strong>6. Sauvegarde USB</strong>.</li>
+      <li>Puis <strong>1. Sauvegarde fichier</strong>.</li>
+      <li>Puis <strong>1. Produits</strong>.</li>
+      <li>Tapez un nom de fichier au clavier et validez avec <strong>ENTRÉE</strong>. <strong>Gardez un nom court</strong> (8 caractères maximum, sans espace ni accent) : la balance refuse parfois les noms trop longs ou trop particuliers.</li>
+      <li><code>CHARGEMENT...</code> s'affiche jusqu'à la fin de l'opération.</li>
+    </ol>
+
+    <h2>Renvoyer le fichier modifié vers la balance (import)</h2>
+    <ol>
+      <li>Copiez le fichier modifié téléchargé depuis cet éditeur sur la clé USB, puis insérez-la dans la balance.</li>
+      <li>Même chemin : <strong>POWER / TRIANGLE</strong> → <strong>ENTRÉE</strong> → <strong>6. Sauvegarde USB</strong>.</li>
+      <li>Cette fois, choisissez <strong>2. Charger fichier</strong>.</li>
+      <li>Puis <strong>1. Produits</strong>.</li>
+      <li>Sélectionnez le fichier voulu et validez avec <strong>ENTRÉE</strong>.</li>
+      <li><code>Chargement</code> s'affiche, puis <code>Terminé</code> apparaît si tout s'est bien passé.</li>
+    </ol>
+    <h2>En cas de problème pendant l'import</h2>
+    <div class="warn"><strong>Message d'erreur pendant le chargement :</strong> il faut absolument remettre sur la balance l'ancien fichier d'origine (celui d'avant modification). Sinon, une partie des PLU risque de ne plus être utilisable (supprimée).</div>
+    <div class="warn"><strong>La balance plante complètement</strong> (elle ne réagit plus du tout, quel que soit le bouton pressé) : redémarrez-la électroniquement (coupure/remise sous tension), puis réinsérez la clé USB. Si le problème persiste après redémarrage, la clé USB elle-même est probablement défaillante — essayez-en une autre.</div>
+    <div class="warn"><strong>Le message d'erreur revient en boucle</strong> après avoir sélectionné le fichier, sans rien pouvoir faire d'autre : redémarrez la balance électroniquement, puis renommez le fichier sur un PC avec un nom plus simple — uniquement des lettres majuscules, sans espace, sans accent, sans caractère spécial (voir l'avertissement automatique à côté du bouton de téléchargement dans cet éditeur).</div>
+
+    <h2>Qu'est-ce qu'un "modèle" ?</h2>
+    <p>Quand vous créez un nouveau produit, une vingtaine de réglages techniques (taxe, traçabilité, format d'étiquette...) doivent être renseignés en plus du nom, du prix et du poids. Plutôt que de tout retaper à chaque fois, un <strong>modèle</strong> pré-remplit automatiquement ces réglages techniques avec des valeurs cohérentes (par exemple, adaptées à un rayon charcuterie vendu au kilo). Il vous suffit ensuite de compléter le nom, le prix et le poids du nouveau produit.</p>
+
+    <h2>Personnaliser les modèles (PVP Market, Charcuterie...)</h2>
+    <p>Les modèles PVP Market, Charcuterie KG Market et Charcuterie UNITAIRE Market ont chacun leurs valeurs déjà enregistrées dans l'application : ils fonctionnent immédiatement, quel que soit le fichier chargé, sans rechercher un PLU particulier dedans. Le bouton <strong>"Gérer les modèles"</strong> en haut de la page permet de renommer un modèle, d'ajuster son préfixe de code-barre, et via "Modifier en détail", de changer chacune de ses valeurs. Ce réglage est mémorisé dans ce navigateur, pas dans le fichier .plu. Si vous n'êtes pas sûr de ce que fait un réglage technique, il vaut mieux ne pas y toucher — les valeurs par défaut fonctionnent sans rien changer.</p>
+
+    <div class="modal-actions">
+      <button type="button" class="secondary" id="closeGuideBtn">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<div id="templatesOverlay" class="overlay hidden">
+  <div class="modal">
+    <h2>Gérer les modèles</h2>
+    <p style="font-size:13px;color:#555">Le préfixe de code-barre de chaque modèle est réglable ici, mémorisé dans ce navigateur, sans impact sur le fichier .plu. Pour ajuster les autres valeurs du modèle, utilisez "Modifier en détail".</p>
+    <p class="warn" style="font-size:13px">Ces réglages restent propres à ce navigateur. Pour les rendre permanents et les emporter sur un autre poste, utilisez <strong>"Télécharger cette page avec ces modèles"</strong> : elle génère une copie de cet éditeur (fichier .html) avec vos modèles actuels gravés dedans par défaut — remplacez ensuite votre ancien fichier par celui-ci.</p>
+    <table class="templates-table" id="templatesTable">
+      <thead><tr><th>Nom du modèle</th><th>Préfixe code-barre</th><th></th></tr></thead>
+      <tbody id="templatesTableBody"></tbody>
+    </table>
+    <div class="modal-actions">
+      <button type="button" class="secondary" id="addTemplateBtn">+ Ajouter un modèle</button>
+      <button type="button" class="secondary" id="downloadPageBtn">Télécharger cette page avec ces modèles</button>
+      <span style="flex:1"></span>
+      <button type="button" id="closeTemplatesBtn">Fermer et enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div id="templateDetailOverlay" class="overlay hidden">
+  <div class="modal">
+    <h2 id="templateDetailTitle">Détails du modèle</h2>
+    <form id="templateDetailForm"></form>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Capturée avant toute manipulation du DOM : sert de base pour régénérer une copie de cette
+  // page avec les modèles actuels gravés dedans (voir downloadPageWithTemplates()).
+  var PRISTINE_HTML = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+
+  // ---------- État global ----------
+  var xmlDoc = null;
+  var namespaceURI = null;
+  var xmlDeclaration = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>";
+  var originalRootStartTag = null; // balise <DataFiles ...> d'origine, réinjectée telle quelle à l'export
+  var originalFileName = "";
+  var departments = [];      // liste des éléments <Department>
+  var currentDept = null;    // élément <Department> actif
+  var editingProduct = null; // élément <Product> en cours d'édition (null si création)
+  var pageSize = 100;
+  var currentPage = 0;
+
+  // ---------- Utilitaires DOM/XML ----------
+  function firstByTag(parent, tag) {
+    var els = parent.getElementsByTagName(tag);
+    return els.length ? els[0] : null;
+  }
+  function byRef(parent, tag, ref) {
+    var els = parent.getElementsByTagName(tag);
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].getAttribute("Ref") === String(ref)) return els[i];
+    }
+    return null;
+  }
+  function ce(name, attrs) {
+    var el = xmlDoc.createElementNS(namespaceURI, name);
+    if (attrs) {
+      for (var k in attrs) el.setAttribute(k, attrs[k]);
+    }
+    return el;
+  }
+  function appendChildren(parent, children) {
+    children.forEach(function (c) {
+      parent.appendChild(xmlDoc.createTextNode("\n    "));
+      parent.appendChild(c);
+    });
+    parent.appendChild(xmlDoc.createTextNode("\n   "));
+  }
+
+  // Le guillemet casse les attributs Val="..." et la balance n'affiche pas les accents :
+  // on retire les " et on translittère les lettres accentuées vers leur lettre de base (casse conservée).
+  var COMBINING_MARKS_RE = new RegExp("[" + String.fromCharCode(0x0300) + "-" + String.fromCharCode(0x036f) + "]", "g");
+  function sanitizeText(str) {
+    if (!str) return str;
+    return str
+      .replace(/\r\n|\r|\n/g, "␊")
+      .replace(/œ/g, "oe").replace(/Œ/g, "OE")
+      .replace(/æ/g, "ae").replace(/Æ/g, "AE")
+      .normalize("NFD").replace(COMBINING_MARKS_RE, "")
+      .replace(/"/g, "");
+  }
+  function attachSanitizer(el) {
+    el.addEventListener("input", function () {
+      var start = el.selectionStart, end = el.selectionEnd;
+      var before = el.value;
+      var after = sanitizeText(before);
+      if (after !== before) {
+        var diff = before.length - after.length;
+        el.value = after;
+        el.setSelectionRange(Math.max(0, start - diff), Math.max(0, end - diff));
+      }
+    });
+  }
+  // Un texte collé (ex. liste d'ingrédients copiée d'ailleurs) arrive souvent truffé de retours
+  // à la ligne parasites : on les retire entièrement au collage. Un retour à la ligne tapé à la
+  // main (touche Entrée) reste, lui, converti en "␊" comme d'habitude via attachSanitizer.
+  function attachPasteStripper(el) {
+    el.addEventListener("paste", function (e) {
+      var clipboard = e.clipboardData || window.clipboardData;
+      var text = clipboard ? clipboard.getData("text") : null;
+      if (text == null) return;
+      e.preventDefault();
+      var cleaned = text.replace(/\r\n|\r|\n/g, "");
+      if (document.queryCommandSupported && document.queryCommandSupported("insertText")) {
+        document.execCommand("insertText", false, cleaned);
+      } else {
+        var start = el.selectionStart, end = el.selectionEnd;
+        var val = el.value;
+        el.value = val.slice(0, start) + cleaned + val.slice(end);
+        var pos = start + cleaned.length;
+        el.setSelectionRange(pos, pos);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+  }
+
+  // ---------- Description des champs (get/set sur un élément <Product>) ----------
+  function textField(ref) {
+    return {
+      get: function (p) { var t = byRef(firstByTag(p, "Texts"), "Text", ref); return t ? t.getAttribute("Val") : ""; },
+      set: function (p, v) {
+        var texts = firstByTag(p, "Texts");
+        var t = byRef(texts, "Text", ref);
+        if (!t) { t = ce("Text", { Ref: ref, Val: "" }); appendChildren(texts, [t]); }
+        t.setAttribute("Val", v);
+      }
+    };
+  }
+  function simpleAttr(tag, attr) {
+    return {
+      get: function (p) { var el = firstByTag(p, tag); return el ? el.getAttribute(attr) : ""; },
+      set: function (p, v) { var el = firstByTag(p, tag); if (el) el.setAttribute(attr, v); }
+    };
+  }
+  function nestedAttr(parentTag, tag, refOrNull, attr) {
+    return {
+      get: function (p) {
+        var parent = firstByTag(p, parentTag);
+        var el = refOrNull === null ? firstByTag(parent, tag) : byRef(parent, tag, refOrNull);
+        return el ? el.getAttribute(attr) : "";
+      },
+      set: function (p, v) {
+        var parent = firstByTag(p, parentTag);
+        var el = refOrNull === null ? firstByTag(parent, tag) : byRef(parent, tag, refOrNull);
+        if (el) el.setAttribute(attr, v);
+      }
+    };
+  }
+  function priceField() {
+    return {
+      get: function (p) { var el = firstByTag(p, "StandardPrice"); var v = el ? parseInt(el.getAttribute("Val"), 10) : 0; return (v / 100).toFixed(2); },
+      set: function (p, v) {
+        var el = firstByTag(p, "StandardPrice");
+        if (!el) return;
+        var num = parseFloat(String(v).replace(",", "."));
+        if (isNaN(num)) num = 0;
+        el.setAttribute("Val", String(Math.round(num * 100)));
+      }
+    };
+  }
+  function attachPriceSanitizer(el) {
+    el.addEventListener("input", function () {
+      var start = el.selectionStart;
+      var before = el.value;
+      var after = before.replace(/[^0-9.,]/g, "");
+      if (after !== before) {
+        var diff = before.length - after.length;
+        el.value = after;
+        el.setSelectionRange(Math.max(0, start - diff), Math.max(0, start - diff));
+      }
+    });
+  }
+
+  // Beaucoup de balances (ancien format de nom de fichier "8.3") n'acceptent que 8 caractères
+  // avant l'extension, sans espace ni accent. On propose donc un nom compatible par défaut.
+  function suggestScaleSafeFilename(name) {
+    var dot = name.lastIndexOf(".");
+    var base = dot > -1 ? name.slice(0, dot) : name;
+    var ext = dot > -1 ? name.slice(dot + 1) : "plu";
+    var cleanBase = sanitizeText(base).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "PRODUITS";
+    var cleanExt = ext.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 3) || "plu";
+    return cleanBase + "." + cleanExt;
+  }
+  function isScaleSafeFilename(name) {
+    var dot = name.lastIndexOf(".");
+    var base = dot > -1 ? name.slice(0, dot) : name;
+    return base.length > 0 && base.length <= 8 && /^[A-Za-z0-9_]+$/.test(base);
+  }
+
+  var FIELD_GROUPS = [
+    { title: "Identification", fields: [
+      { id: "text0", label: "Nom court / balance", type: "text", access: textField(0), optional: true, highlight: true },
+      { id: "text1", label: "Nom long / étiquette", type: "textarea", access: textField(1), optional: true, highlight: true },
+      { id: "text2", label: "Ingrédients", type: "textarea", access: textField(2), optional: true, highlight: true }
+    ]},
+    { title: "Vente / Prix", fields: [
+      { id: "standardPrice", label: "Prix de vente (€)", type: "price", access: priceField(), highlight: true },
+      { id: "priceMultiple", label: "Prix multiple", type: "number", access: simpleAttr("PriceMultiple", "Val") },
+      { id: "priceBase", label: "Base de prix", type: "number", access: simpleAttr("PriceBase", "Val") },
+      { id: "barcodeEnabled", label: "Code-barre activé", type: "checkbox", access: simpleAttr("BarcodeEnabled", "Val") },
+      { id: "barcodeNumber", label: "Code-barre", type: "text", access: simpleAttr("BarcodeNumber", "Val") },
+      { id: "barcodeFormat", label: "Format code-barre (Ref)", type: "number", access: simpleAttr("BarcodeFormat", "Ref") }
+    ]},
+    { title: "Poids / Tare", fields: [
+      { id: "netWeight", label: "Poids net (g)", type: "number", access: simpleAttr("NetWeight", "Val"), highlight: true },
+      { id: "proportionalTare", label: "Tare proportionnelle", type: "number", access: simpleAttr("ProportionalTare", "Val") },
+      { id: "tareNumber", label: "N° de tare (Ref)", type: "number", access: simpleAttr("TareNumber", "Ref") }
+    ]},
+    { title: "Classement", fields: [
+      { id: "groupNumber", label: "Groupe", type: "number", access: simpleAttr("GroupNumber", "Val") },
+      { id: "formatNumber", label: "Format d'étiquette (Ref)", type: "number", access: simpleAttr("FormatNumber", "Ref") },
+      { id: "keyboard", label: "Touche clavier (Ref)", type: "number", access: simpleAttr("Keyboard", "Ref") },
+      { id: "productType", label: "Type de produit", type: "number", access: simpleAttr("ProductType", "Val") },
+      { id: "tradingMode", label: "Mode de vente", type: "number", access: simpleAttr("TradingMode", "Type") }
+    ]},
+    { title: "Messages de vente", note: "Se réfférer à votre balance pour savoir à quoi correspond le numéro de message de vente dans votre magasin", fields: [
+      { id: "salesMessage0", label: "Message de vente 1", type: "number", access: nestedAttr("SalesMessages", "SalesMessage", 0, "Val"), highlight: true },
+      { id: "salesMessage1", label: "Message de vente 2", type: "number", access: nestedAttr("SalesMessages", "SalesMessage", 1, "Val"), highlight: true }
+    ]},
+    { title: "Dates", fields: [
+      { id: "date0Type", label: "Date 1 (date emballage) — type", type: "number", access: nestedAttr("Dates", "Date", 0, "Type") },
+      { id: "date0Offset", label: "Date 1 (date emballage) — décalage", type: "number", access: nestedAttr("Dates", "Date", 0, "Offset"), highlight: true },
+      { id: "date1Type", label: "Date 2 (date péremption) — type", type: "number", access: nestedAttr("Dates", "Date", 1, "Type") },
+      { id: "date1Offset", label: "Date 2 (date péremption) — décalage", type: "number", access: nestedAttr("Dates", "Date", 1, "Offset"), highlight: true }
+    ]},
+    { title: "Textes libres 3-6", advanced: true, fields: [
+      { id: "text3", label: "Texte libre 3", type: "text", access: textField(3), optional: true },
+      { id: "text4", label: "Texte libre 4", type: "text", access: textField(4), optional: true },
+      { id: "text5", label: "Texte libre 5", type: "text", access: textField(5), optional: true },
+      { id: "text6", label: "Texte libre 6", type: "text", access: textField(6), optional: true }
+    ]},
+    { title: "Taxes", advanced: true, fields: [
+      { id: "tax1", label: "Taxe 1", type: "number", access: nestedAttr("TaxReferences", "Tax", 1, "Val") },
+      { id: "tax2", label: "Taxe 2", type: "number", access: nestedAttr("TaxReferences", "Tax", 2, "Val") }
+    ]},
+    { title: "Traçabilité", advanced: true, fields: [
+      { id: "traceabilityOn", label: "Traçabilité active", type: "checkbox", access: simpleAttr("Traceability", "TraceabilityOn") },
+      { id: "lotNumberOn", label: "N° de lot actif", type: "checkbox", access: simpleAttr("Traceability", "LotNumberOn") },
+      { id: "lotPromptDisabled", label: "Invite de lot désactivée", type: "checkbox", access: simpleAttr("Traceability", "LotPromptDisabled") },
+      { id: "traceRecord", label: "Enregistrement de traçabilité (Ref)", type: "number", access: nestedAttr("Traceability", "TraceRecord", null, "Ref") },
+      { id: "scheme", label: "Schéma (Ref)", type: "number", access: nestedAttr("Traceability", "Scheme", null, "Ref") }
+    ]},
+    { title: "Logos / Nutrition", advanced: true, fields: [
+      { id: "logoType", label: "Type de logo", type: "number", access: nestedAttr("Logos", "LogoType", null, "Val") },
+      { id: "logo", label: "Logo (Ref)", type: "number", access: nestedAttr("Logos", "Logo", null, "Ref") },
+      { id: "nutriPanel", label: "Panneau nutritionnel", type: "number", access: simpleAttr("NutriPanel", "Type") },
+      { id: "infoLabel", label: "Étiquette info (Ref)", type: "number", access: simpleAttr("InfoLabel", "Ref") }
+    ]}
+  ];
+
+  function findField(id) {
+    for (var g = 0; g < FIELD_GROUPS.length; g++) {
+      for (var i = 0; i < FIELD_GROUPS[g].fields.length; i++) {
+        if (FIELD_GROUPS[g].fields[i].id === id) return FIELD_GROUPS[g].fields[i];
+      }
+    }
+    return null;
+  }
+
+  // Champs pré-remplis par un modèle à la création (tout sauf Identification, Prix et Poids net,
+  // qui restent propres à chaque produit, et Code-barre, toujours recalculé à partir du PLU).
+  var TEMPLATE_FIELD_IDS = [
+    "groupNumber", "formatNumber", "keyboard", "productType", "tradingMode",
+    "date0Type", "date0Offset", "date1Type", "date1Offset",
+    "salesMessage0", "salesMessage1",
+    "proportionalTare", "priceMultiple", "priceBase", "barcodeEnabled", "tareNumber", "barcodeFormat",
+    "text3", "text4", "text5", "text6",
+    "tax1", "tax2",
+    "traceabilityOn", "lotNumberOn", "lotPromptDisabled", "traceRecord", "scheme",
+    "logoType", "logo", "nutriPanel", "infoLabel"
+  ];
+
+  // Valeurs neutres pour le modèle "Vierge" (mêmes valeurs que buildBlankProduct).
+  var DEFAULT_VALUES = {
+    groupNumber: "0", formatNumber: "9", keyboard: "0", productType: "0", tradingMode: "0",
+    date0Type: "1", date0Offset: "0", date1Type: "1", date1Offset: "0",
+    salesMessage0: "5", salesMessage1: "0",
+    proportionalTare: "0", priceMultiple: "1", priceBase: "0", barcodeEnabled: "1", tareNumber: "0",
+    text3: "␊", text4: "␊", text5: "␊", text6: "␊",
+    tax1: "0", tax2: "0",
+    traceabilityOn: "0", lotNumberOn: "0", lotPromptDisabled: "0", traceRecord: "65535", scheme: "1",
+    logoType: "0", logo: "0", nutriPanel: "0", infoLabel: "0"
+  };
+
+  function setFieldValue(id, value) {
+    var field = findField(id);
+    var el = document.getElementById("field_" + id);
+    if (!field || !el) return;
+    if (field.type === "checkbox") el.checked = value === "1";
+    else el.value = value == null ? "" : value;
+  }
+
+  // Modèles : chaque modèle porte ses propres valeurs figées pour tous les champs de
+  // TEMPLATE_FIELD_IDS (enregistrées une fois pour toutes dans le code, indépendamment de tout
+  // fichier chargé — aucun PLU d'un magasin en particulier n'est recherché à l'usage).
+  var TEMPLATES_STORAGE_KEY = "pluEditorTemplates";
+  /* TEMPLATES_DEFAULT_START */
+  var DEFAULT_TEMPLATES = {
+    pvp_market: {
+      label: "PVP Market", barcodePrefix: "202",
+      values: {
+        groupNumber: "0", formatNumber: "9", keyboard: "0", productType: "0", tradingMode: "0",
+        date0Type: "1", date0Offset: "0", date1Type: "1", date1Offset: "0",
+        salesMessage0: "5", salesMessage1: "0",
+        proportionalTare: "0", priceMultiple: "1", priceBase: "0", barcodeEnabled: "1", tareNumber: "0",
+        barcodeFormat: "2",
+        text3: "␊", text4: "␊", text5: "␊", text6: "",
+        tax1: "0", tax2: "0",
+        traceabilityOn: "0", lotNumberOn: "0", lotPromptDisabled: "0", traceRecord: "65535", scheme: "1",
+        logoType: "0", logo: "0", nutriPanel: "0", infoLabel: "0"
+      }
+    },
+    charcuterie_kg: {
+      label: "Charcuterie KG Market", barcodePrefix: "209",
+      values: {
+        groupNumber: "0", formatNumber: "7", keyboard: "0", productType: "0", tradingMode: "0",
+        date0Type: "1", date0Offset: "0", date1Type: "1", date1Offset: "0",
+        salesMessage0: "18", salesMessage1: "27",
+        proportionalTare: "0", priceMultiple: "1", priceBase: "0", barcodeEnabled: "1", tareNumber: "22",
+        barcodeFormat: "1",
+        text3: "␊", text4: "␊", text5: "␊", text6: "",
+        tax1: "0", tax2: "0",
+        traceabilityOn: "0", lotNumberOn: "0", lotPromptDisabled: "0", traceRecord: "65535", scheme: "1",
+        logoType: "0", logo: "0", nutriPanel: "0", infoLabel: "0"
+      }
+    },
+    charcuterie_unitaire: {
+      label: "Charcuterie UNITAIRE Market", barcodePrefix: "209",
+      values: {
+        groupNumber: "0", formatNumber: "8", keyboard: "0", productType: "1", tradingMode: "3",
+        date0Type: "1", date0Offset: "0", date1Type: "1", date1Offset: "2",
+        salesMessage0: "18", salesMessage1: "27",
+        proportionalTare: "0", priceMultiple: "1", priceBase: "0", barcodeEnabled: "1", tareNumber: "0",
+        barcodeFormat: "2",
+        text3: "␊", text4: "␊", text5: "␊", text6: "",
+        tax1: "0", tax2: "0",
+        traceabilityOn: "0", lotNumberOn: "0", lotPromptDisabled: "0", traceRecord: "65535", scheme: "1",
+        logoType: "0", logo: "0", nutriPanel: "0", infoLabel: "0"
+      }
+    }
+  };
+  /* TEMPLATES_DEFAULT_END */
+  function loadTemplates() {
+    var stored = {};
+    try {
+      var raw = localStorage.getItem(TEMPLATES_STORAGE_KEY);
+      if (raw) stored = JSON.parse(raw);
+    } catch (e) { /* localStorage indisponible : on repart des valeurs par défaut */ }
+    var merged = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
+    Object.keys(stored).forEach(function (key) {
+      var s = stored[key];
+      if (merged[key]) {
+        // Modèle intégré : seuls le nom et le préfixe code-barre restent personnalisables,
+        // les valeurs figées du modèle ne sont jamais écrasées par un ancien réglage.
+        if (s.label) merged[key].label = s.label;
+        if (s.barcodePrefix) merged[key].barcodePrefix = s.barcodePrefix;
+      } else if (s.values) {
+        merged[key] = s;
+      }
+    });
+    return merged;
+  }
+  function saveTemplates() {
+    try { localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(TEMPLATES)); } catch (e) { /* stockage indisponible, non bloquant */ }
+  }
+  var TEMPLATES = loadTemplates();
+
+  function applyTemplate(key) {
+    var tpl = TEMPLATES[key];
+    TEMPLATE_FIELD_IDS.forEach(function (id) {
+      var value = (tpl && tpl.values && tpl.values[id] !== undefined) ? tpl.values[id] : (DEFAULT_VALUES[id] !== undefined ? DEFAULT_VALUES[id] : "");
+      setFieldValue(id, value);
+    });
+  }
+
+  function firstFreePlu() {
+    var used = {};
+    getProducts().forEach(function (p) { used[p.getAttribute("Number")] = true; });
+    for (var i = 1; i <= 999; i++) { if (!used[String(i)]) return i; }
+    return null;
+  }
+
+  // Le code-barre des nouveaux PLU suit toujours <préfixe> + PLU sur 3 chiffres + 6 zéros
+  // (ex. PVP Market, PLU 34 -> 202034000000 ; Charcuterie, PLU 34 -> 209034000000).
+  function computeBarcodeForPlu(pluNumber, prefix) {
+    var n = parseInt(pluNumber, 10);
+    if (isNaN(n) || n < 1 || n > 999) return "";
+    var padded = ("00" + n).slice(-3);
+    return (prefix || "202") + padded + "000000";
+  }
+
+  // ---------- Création d'un nouveau produit vierge ----------
+  function buildBlankProduct(number) {
+    var p = ce("Product", { Number: number });
+    var texts = ce("Texts");
+    appendChildren(texts, [0,1,2,3,4,5,6].map(function (r) { return ce("Text", { Ref: r, Val: "" }); }));
+    var salesMessages = ce("SalesMessages");
+    appendChildren(salesMessages, [ce("SalesMessage", { Ref: 0, Val: "5" }), ce("SalesMessage", { Ref: 1, Val: "0" })]);
+    var dates = ce("Dates");
+    appendChildren(dates, [ce("Date", { Ref: 0, Type: "1", Offset: "0" }), ce("Date", { Ref: 1, Type: "1", Offset: "0" })]);
+    var taxRefs = ce("TaxReferences");
+    appendChildren(taxRefs, [ce("Tax", { Ref: 1, Val: "0" }), ce("Tax", { Ref: 2, Val: "0" })]);
+    var traceability = ce("Traceability", { TraceabilityOn: "0", LotNumberOn: "0", LotPromptDisabled: "0" });
+    appendChildren(traceability, [ce("TraceRecord", { Ref: 65535 }), ce("Scheme", { Ref: 1 })]);
+    var logos = ce("Logos");
+    appendChildren(logos, [ce("LogoType", { Val: "0" }), ce("Logo", { Ref: 0 })]);
+
+    appendChildren(p, [
+      texts,
+      ce("ProportionalTare", { Val: "0" }),
+      ce("NetWeight", { Val: "0" }),
+      ce("GroupNumber", { Val: "0" }),
+      ce("StandardPrice", { Val: "0" }),
+      ce("PriceMultiple", { Val: "1" }),
+      ce("TareNumber", { Ref: 0 }),
+      ce("FormatNumber", { Ref: 9 }),
+      ce("BarcodeNumber", { Val: "0" }),
+      salesMessages,
+      dates,
+      ce("ProductType", { Val: "0" }),
+      taxRefs,
+      ce("BarcodeEnabled", { Val: "1" }),
+      ce("PriceBase", { Val: "0" }),
+      traceability,
+      logos,
+      ce("NutriPanel", { Type: "0" }),
+      ce("InfoLabel", { Ref: 0 }),
+      ce("BarcodeFormat", { Ref: 1 }),
+      ce("Keyboard", { Ref: 0 }),
+      ce("TradingMode", { Type: "0" })
+    ]);
+    return p;
+  }
+
+  // ---------- Chargement du fichier ----------
+  var fileInput = document.getElementById("fileInput");
+  var statusEl = document.getElementById("status");
+  var deptSelect = document.getElementById("deptSelect");
+  var searchInput = document.getElementById("search");
+  var addBtn = document.getElementById("addBtn");
+  var downloadBtn = document.getElementById("downloadBtn");
+  var downloadName = document.getElementById("downloadName");
+  var filenameWarning = document.getElementById("filenameWarning");
+  var filenameSuggestion = document.getElementById("filenameSuggestion");
+  var table = document.getElementById("table");
+  var tbody = document.getElementById("tbody");
+  var pager = document.getElementById("pager");
+
+  function checkFilenameCompliance() {
+    var name = downloadName.value.trim();
+    if (!name || isScaleSafeFilename(name)) {
+      filenameWarning.classList.add("hidden");
+    } else {
+      filenameSuggestion.textContent = suggestScaleSafeFilename(name);
+      filenameWarning.classList.remove("hidden");
+    }
+  }
+  downloadName.addEventListener("input", checkFilenameCompliance);
+
+  fileInput.addEventListener("change", function (e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var text = reader.result;
+        var declMatch = text.match(/^<\?xml[^>]*\?>/);
+        xmlDeclaration = declMatch ? declMatch[0] : xmlDeclaration;
+        var rootTagMatch = text.match(/<[A-Za-z][^>]*>/);
+        originalRootStartTag = rootTagMatch ? rootTagMatch[0] : null;
+        var parser = new DOMParser();
+        var doc = parser.parseFromString(text, "application/xml");
+        var errorNode = doc.getElementsByTagName("parsererror")[0];
+        if (errorNode) throw new Error("Le fichier n'est pas un XML valide.");
+        xmlDoc = doc;
+        namespaceURI = xmlDoc.documentElement.namespaceURI;
+        originalFileName = file.name;
+        departments = Array.prototype.slice.call(xmlDoc.getElementsByTagName("Department"));
+        if (!departments.length) throw new Error("Aucun élément <Department> trouvé dans ce fichier.");
+        populateDeptSelect();
+        currentDept = departments[0];
+        currentPage = 0;
+        downloadName.value = suggestScaleSafeFilename(originalFileName);
+        checkFilenameCompliance();
+        setStatus(departments.length + " rayon(s) chargé(s) depuis " + originalFileName + ".");
+        enableUI(true);
+        renderTable();
+      } catch (err) {
+        xmlDoc = null;
+        enableUI(false);
+        setStatus("Erreur : " + err.message, true);
+      }
+    };
+    reader.readAsText(file, "UTF-8");
+  });
+
+  function enableUI(on) {
+    deptSelect.disabled = !on;
+    searchInput.disabled = !on;
+    addBtn.disabled = !on;
+    downloadBtn.disabled = !on;
+    downloadName.disabled = !on;
+    if (!on) filenameWarning.classList.add("hidden");
+    table.classList.toggle("hidden", !on);
+    pager.classList.toggle("hidden", !on);
+  }
+
+  function setStatus(msg, isError) {
+    statusEl.textContent = msg;
+    statusEl.classList.toggle("error", !!isError);
+  }
+
+  function populateDeptSelect() {
+    deptSelect.innerHTML = "";
+    departments.forEach(function (d, i) {
+      var opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = "Rayon " + d.getAttribute("Number");
+      deptSelect.appendChild(opt);
+    });
+  }
+  deptSelect.addEventListener("change", function () {
+    currentDept = departments[parseInt(deptSelect.value, 10)];
+    currentPage = 0;
+    renderTable();
+  });
+  searchInput.addEventListener("input", function () { currentPage = 0; renderTable(); });
+
+  // ---------- Rendu du tableau ----------
+  function getProducts() {
+    if (!currentDept) return [];
+    return Array.prototype.slice.call(currentDept.getElementsByTagName("Product"));
+  }
+  function filteredProducts() {
+    var q = searchInput.value.trim().toLowerCase();
+    var products = getProducts();
+    if (!q) return products;
+    return products.filter(function (p) {
+      var num = p.getAttribute("Number") || "";
+      var name = textField(0).get(p) + " " + textField(1).get(p);
+      return num.toLowerCase().indexOf(q) !== -1 || name.toLowerCase().indexOf(q) !== -1;
+    });
+  }
+
+  function renderTable() {
+    var products = filteredProducts();
+    products.sort(function (a, b) { return parseInt(a.getAttribute("Number"), 10) - parseInt(b.getAttribute("Number"), 10); });
+    var totalPages = Math.max(1, Math.ceil(products.length / pageSize));
+    if (currentPage >= totalPages) currentPage = totalPages - 1;
+    var start = currentPage * pageSize;
+    var pageItems = products.slice(start, start + pageSize);
+
+    tbody.innerHTML = "";
+    pageItems.forEach(function (p) {
+      var tr = document.createElement("tr");
+      tr.innerHTML =
+        "<td class='num'>" + esc(p.getAttribute("Number")) + "</td>" +
+        "<td>" + esc(textField(0).get(p)) + "</td>" +
+        "<td class='num'>" + esc(priceField().get(p)) + "</td>" +
+        "<td class='num'>" + esc(simpleAttr("NetWeight", "Val").get(p)) + "</td>" +
+        "<td>" + esc(simpleAttr("BarcodeNumber", "Val").get(p)) + "</td>" +
+        "<td class='actions'></td>";
+      var editButton = document.createElement("button");
+      editButton.className = "secondary";
+      editButton.textContent = "Modifier";
+      editButton.addEventListener("click", function () { openModal(p); });
+      var copyButton = document.createElement("button");
+      copyButton.className = "secondary";
+      copyButton.textContent = "Copier";
+      copyButton.addEventListener("click", function () { openModal(null, p); });
+      var delButton = document.createElement("button");
+      delButton.className = "danger";
+      delButton.textContent = "Supprimer";
+      delButton.addEventListener("click", function () { deleteProduct(p); });
+      tr.querySelector("td.actions").appendChild(editButton);
+      tr.querySelector("td.actions").appendChild(copyButton);
+      tr.querySelector("td.actions").appendChild(delButton);
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById("pageInfo").textContent =
+      "Page " + (currentPage + 1) + " / " + totalPages + " — " + products.length + " produit(s)";
+    document.getElementById("prevPage").disabled = currentPage <= 0;
+    document.getElementById("nextPage").disabled = currentPage >= totalPages - 1;
+  }
+  function esc(s) {
+    var d = document.createElement("div");
+    d.textContent = s == null ? "" : s;
+    return d.innerHTML;
+  }
+
+  document.getElementById("prevPage").addEventListener("click", function () { if (currentPage > 0) { currentPage--; renderTable(); } });
+  document.getElementById("nextPage").addEventListener("click", function () { currentPage++; renderTable(); });
+
+  function deleteProduct(p) {
+    if (!confirm("Supprimer le PLU " + p.getAttribute("Number") + " (" + textField(0).get(p) + ") ?")) return;
+    p.parentNode.removeChild(p);
+    renderTable();
+  }
+
+  // ---------- Modale d'édition / création ----------
+  var overlay = document.getElementById("modalOverlay");
+  var modalTitle = document.getElementById("modalTitle");
+  var form = document.getElementById("productForm");
+
+  function openModal(product, copySource) {
+    editingProduct = product;
+    if (product) modalTitle.textContent = "Modifier le PLU " + product.getAttribute("Number");
+    else if (copySource) modalTitle.textContent = "Copier le PLU " + copySource.getAttribute("Number") + " (" + textField(0).get(copySource) + ") vers un nouveau PLU";
+    else modalTitle.textContent = "Nouveau PLU";
+    buildForm(product, copySource);
+    overlay.classList.remove("hidden");
+  }
+  function closeModal() {
+    overlay.classList.add("hidden");
+    editingProduct = null;
+  }
+
+  function buildForm(product, copySource) {
+    form.innerHTML = "";
+
+    var idFieldset = document.createElement("fieldset");
+    idFieldset.innerHTML = "<legend>PLU</legend>";
+    var idGrid = document.createElement("div");
+    idGrid.className = "field-grid";
+
+    if (!product) {
+      var modeField = document.createElement("div");
+      modeField.className = "field full";
+      modeField.innerHTML =
+        "<label style='display:inline-flex;align-items:center;gap:4px;margin-right:16px'>" +
+        "<input type='radio' name='pluMode' value='auto' id='pluModeAuto' checked> Premier PLU libre</label>" +
+        "<label style='display:inline-flex;align-items:center;gap:4px'>" +
+        "<input type='radio' name='pluMode' value='custom' id='pluModeCustom'> PLU personnalisé</label>";
+      idGrid.appendChild(modeField);
+      var pluWarning = document.createElement("div");
+      pluWarning.id = "pluWarning";
+      pluWarning.className = "field full hidden";
+      pluWarning.innerHTML = "<label style='color:#c00'>Aucun PLU libre entre 1 et 999 : choisissez un PLU personnalisé (par exemple en supprimant un produit existant).</label>";
+      idGrid.appendChild(pluWarning);
+      if (copySource) {
+        var copyNote = document.createElement("div");
+        copyNote.className = "field full";
+        copyNote.innerHTML = "<label>Copie depuis le PLU " + copySource.getAttribute("Number") + " (" + esc(textField(0).get(copySource)) + ") — le code-barre sera recalculé pour le nouveau PLU.</label>";
+        idGrid.appendChild(copyNote);
+      }
+    }
+
+    var idField = document.createElement("div");
+    idField.className = "field";
+    idField.innerHTML = "<label>PLU" + (product ? " (non modifiable)" : " (unique dans le rayon, 1 à 999)") + "</label>";
+    var idInput = document.createElement("input");
+    idInput.type = "number";
+    idInput.id = "field_number";
+    idField.appendChild(idInput);
+    idGrid.appendChild(idField);
+
+    if (!product && !copySource) {
+      var templateField = document.createElement("div");
+      templateField.className = "field";
+      templateField.innerHTML =
+        "<label>Modèle</label><select id='field_template'>" +
+        "<option value=''>Vierge</option>" +
+        Object.keys(TEMPLATES).map(function (key) { return "<option value='" + key + "'>" + TEMPLATES[key].label + "</option>"; }).join("") +
+        "</select>";
+      idGrid.appendChild(templateField);
+    }
+
+    idFieldset.appendChild(idGrid);
+    form.appendChild(idFieldset);
+
+    idInput.value = product ? product.getAttribute("Number") : firstFreePlu();
+    if (product) idInput.disabled = true;
+
+    var advancedContainer = document.createElement("details");
+    var advancedSummary = document.createElement("summary");
+    advancedSummary.textContent = "Informations supplémentaires";
+    advancedContainer.appendChild(advancedSummary);
+    var advancedHelp = document.createElement("p");
+    advancedHelp.className = "group-note";
+    advancedHelp.textContent = "Réglages techniques avancés de la balance. Si vous ne savez pas à quoi ils correspondent, vous pouvez les laisser tels quels (ils sont déjà pré-remplis par le modèle choisi).";
+    advancedContainer.appendChild(advancedHelp);
+
+    FIELD_GROUPS.forEach(function (group) {
+      var fs = document.createElement("fieldset");
+      fs.innerHTML = "<legend>" + group.title + "</legend>" + (group.note ? "<p class='group-note'>" + group.note + "</p>" : "");
+      var grid = document.createElement("div");
+      grid.className = "field-grid";
+      group.fields.forEach(function (f) {
+        var wrap = document.createElement("div");
+        wrap.className = "field" + (f.type === "textarea" ? " full" : "") + (f.type === "checkbox" ? " checkbox" : "") + (f.highlight ? " highlight" : "");
+        if (f.type === "checkbox") {
+          wrap.innerHTML = "<input type='checkbox' id='field_" + f.id + "'><label for='field_" + f.id + "'>" + f.label + "</label>";
+          grid.appendChild(wrap);
+        } else if (f.type === "textarea") {
+          wrap.innerHTML = "<label>" + f.label + "</label><textarea id='field_" + f.id + "'></textarea>";
+          grid.appendChild(wrap);
+        } else {
+          var inputType = f.type === "price" ? "text" : f.type;
+          var extra = f.type === "price" ? " inputmode='decimal' placeholder='0,00'" : (f.step ? " step='" + f.step + "'" : "");
+          wrap.innerHTML = "<label>" + f.label + "</label><input type='" + inputType + "' id='field_" + f.id + "'" + extra + ">";
+          grid.appendChild(wrap);
+        }
+      });
+      fs.appendChild(grid);
+      if (group.advanced) advancedContainer.appendChild(fs);
+      else form.appendChild(fs);
+    });
+
+    if (advancedContainer.children.length > 1) form.appendChild(advancedContainer);
+
+    // Remplissage des valeurs après insertion dans le DOM
+    var fillSource = product || copySource;
+    FIELD_GROUPS.forEach(function (group) {
+      group.fields.forEach(function (f) {
+        var el = document.getElementById("field_" + f.id);
+        // À la copie/création, le code-barre ne se reprend jamais : il est recalculé à partir du PLU.
+        // En édition, on garde bien le code-barre existant du produit.
+        var value = (fillSource && (product || f.id !== "barcodeNumber")) ? f.access.get(fillSource) : "";
+        if (f.type === "checkbox") el.checked = value === "1";
+        else el.value = value;
+        if (f.type === "text" || f.type === "textarea") { attachSanitizer(el); attachPasteStripper(el); }
+        if (f.type === "price") attachPriceSanitizer(el);
+      });
+    });
+
+    var barcodeEl = document.getElementById("field_barcodeNumber");
+    var templateSelect = document.getElementById("field_template");
+    function updateBarcodeFromPlu() {
+      var tpl = templateSelect ? TEMPLATES[templateSelect.value] : null;
+      barcodeEl.value = computeBarcodeForPlu(idInput.value, tpl && tpl.barcodePrefix);
+    }
+
+    if (!product) {
+      var pluModeAuto = document.getElementById("pluModeAuto");
+      var pluModeCustom = document.getElementById("pluModeCustom");
+
+      var pluWarningEl = document.getElementById("pluWarning");
+      function refreshPluMode() {
+        if (pluModeAuto.checked) {
+          var free = firstFreePlu();
+          if (free === null) {
+            pluWarningEl.classList.remove("hidden");
+            pluModeCustom.checked = true;
+            idInput.disabled = false;
+            idInput.value = "";
+            idInput.focus();
+          } else {
+            pluWarningEl.classList.add("hidden");
+            idInput.disabled = true;
+            idInput.value = free;
+          }
+        } else {
+          pluWarningEl.classList.add("hidden");
+          idInput.disabled = false;
+        }
+        updateBarcodeFromPlu();
+      }
+      pluModeAuto.addEventListener("change", refreshPluMode);
+      pluModeCustom.addEventListener("change", refreshPluMode);
+      idInput.addEventListener("input", updateBarcodeFromPlu);
+      if (templateSelect) templateSelect.addEventListener("change", function () { applyTemplate(templateSelect.value); updateBarcodeFromPlu(); });
+
+      refreshPluMode();
+      if (!copySource) applyTemplate("");
+    }
+
+    var actions = document.createElement("div");
+    actions.className = "modal-actions";
+    var cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "secondary";
+    cancelBtn.textContent = "Annuler";
+    cancelBtn.addEventListener("click", closeModal);
+    var saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.textContent = "Enregistrer";
+    actions.appendChild(cancelBtn);
+    actions.appendChild(saveBtn);
+    form.appendChild(actions);
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var newNumber = document.getElementById("field_number").value.trim();
+    if (!/^\d+$/.test(newNumber)) { alert("Le PLU doit être un entier positif."); return; }
+
+    if (!editingProduct && (parseInt(newNumber, 10) < 1 || parseInt(newNumber, 10) > 999)) {
+      alert("Le PLU doit être compris entre 1 et 999.");
+      return;
+    }
+
+    var missing = [];
+    FIELD_GROUPS.forEach(function (group) {
+      group.fields.forEach(function (f) {
+        if (f.type === "checkbox" || f.optional) return;
+        var el = document.getElementById("field_" + f.id);
+        if (el.value.trim() === "") missing.push(f.label);
+      });
+    });
+    if (missing.length) {
+      alert("Champs obligatoires manquants :\n- " + missing.join("\n- "));
+      return;
+    }
+
+    var products = getProducts();
+    var conflictProduct = products.filter(function (p) { return p !== editingProduct && p.getAttribute("Number") === newNumber; })[0];
+    if (conflictProduct) {
+      var msg = "ATTENTION, le PLU " + newNumber + " existe déjà pour " + textField(0).get(conflictProduct) + ", voulez-vous vraiment le remplacer ?";
+      if (!confirm(msg)) return;
+    }
+
+    var product = editingProduct || buildBlankProduct(newNumber);
+    product.setAttribute("Number", newNumber);
+
+    FIELD_GROUPS.forEach(function (group) {
+      group.fields.forEach(function (f) {
+        var el = document.getElementById("field_" + f.id);
+        var value = f.type === "checkbox" ? (el.checked ? "1" : "0") : el.value;
+        if (f.type === "text" || f.type === "textarea") value = sanitizeText(value);
+        f.access.set(product, value);
+      });
+    });
+
+    if (!editingProduct) {
+      if (conflictProduct) conflictProduct.parentNode.removeChild(conflictProduct);
+      insertProductSorted(currentDept, product, parseInt(newNumber, 10));
+    }
+    closeModal();
+    renderTable();
+  });
+
+  function insertProductSorted(dept, product, number) {
+    var existing = Array.prototype.slice.call(dept.getElementsByTagName("Product"));
+    var before = existing.find(function (p) { return parseInt(p.getAttribute("Number"), 10) > number; });
+    dept.insertBefore(xmlDoc.createTextNode("\n  "), before || null);
+    dept.insertBefore(product, before || null);
+  }
+
+  addBtn.addEventListener("click", function () { openModal(null); });
+  // Pas de fermeture au clic extérieur ici : trop facile de perdre une saisie par erreur.
+  // Utilisez "Annuler" ou "Enregistrer".
+
+  // ---------- Téléchargement ----------
+  downloadBtn.addEventListener("click", function () {
+    if (!xmlDoc) return;
+    var serialized = new XMLSerializer().serializeToString(xmlDoc);
+    // Le navigateur réordonne parfois les attributs de la balise racine (ex. xmlns en premier) :
+    // on réinjecte la balise d'origine telle quelle pour garder un en-tête strictement identique.
+    if (originalRootStartTag) {
+      // Pas d'ancrage ^ : serialized commence souvent par "<?xml...?>" (qui ne matche pas
+      // "<lettre"), donc le premier "<Tag ...>" rencontré est bien celui de l'élément racine.
+      serialized = serialized.replace(/<[A-Za-z][^>]*>/, originalRootStartTag);
+    }
+    // On regénère nous-mêmes le prologue (au lieu de garder celui, éventuel, du sérialiseur) pour
+    // conserver exactement le même enchaînement déclaration + saut de ligne que le fichier d'origine.
+    serialized = serialized.replace(/^<\?xml[^>]*\?>/, "");
+    var content = xmlDeclaration + "\n" + serialized;
+    var blob = new Blob([content], { type: "application/xml;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = downloadName.value.trim() || originalFileName || "export.plu";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  });
+
+  // Génère une copie de cette page HTML avec les modèles actuels gravés comme valeurs par
+  // défaut (dans DEFAULT_TEMPLATES), pour les rendre permanents et indépendants du navigateur.
+  function downloadPageWithTemplates() {
+    var marker = /\/\* TEMPLATES_DEFAULT_START \*\/[\s\S]*?\/\* TEMPLATES_DEFAULT_END \*\//;
+    if (!marker.test(PRISTINE_HTML)) {
+      alert("Impossible de localiser le bloc des modèles dans cette page : téléchargement annulé.");
+      return;
+    }
+    var replacement =
+      "/* TEMPLATES_DEFAULT_START */\n  var DEFAULT_TEMPLATES = " + JSON.stringify(TEMPLATES, null, 4) + ";\n  /* TEMPLATES_DEFAULT_END */";
+    var newHtml = PRISTINE_HTML.replace(marker, replacement);
+    var blob = new Blob([newHtml], { type: "text/html;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "plu-editor.html";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  }
+  document.getElementById("downloadPageBtn").addEventListener("click", downloadPageWithTemplates);
+
+  // ---------- Guide d'utilisation ----------
+  var guideOverlay = document.getElementById("guideOverlay");
+  document.getElementById("guideBtn").addEventListener("click", function () { guideOverlay.classList.remove("hidden"); });
+  document.getElementById("closeGuideBtn").addEventListener("click", function () { guideOverlay.classList.add("hidden"); });
+  guideOverlay.addEventListener("click", function (e) { if (e.target === guideOverlay) guideOverlay.classList.add("hidden"); });
+
+  // ---------- Gestion des modèles ----------
+  var templatesOverlay = document.getElementById("templatesOverlay");
+  var templatesTableBody = document.getElementById("templatesTableBody");
+
+  function renderTemplatesTable() {
+    templatesTableBody.innerHTML = "";
+    Object.keys(TEMPLATES).forEach(function (key) {
+      var tpl = TEMPLATES[key];
+      var tr = document.createElement("tr");
+
+      var nameTd = document.createElement("td");
+      nameTd.textContent = tpl.label;
+      tr.appendChild(nameTd);
+
+      var prefixTd = document.createElement("td");
+      var prefixInput = document.createElement("input");
+      prefixInput.type = "text";
+      prefixInput.value = tpl.barcodePrefix || "";
+      prefixInput.placeholder = "ex. 202";
+      prefixInput.addEventListener("input", function () { tpl.barcodePrefix = prefixInput.value.trim(); });
+      prefixTd.appendChild(prefixInput);
+      tr.appendChild(prefixTd);
+
+      var actionTd = document.createElement("td");
+      actionTd.style.whiteSpace = "nowrap";
+      var detailBtn = document.createElement("button");
+      detailBtn.type = "button";
+      detailBtn.className = "secondary";
+      detailBtn.textContent = "Modifier en détail";
+      detailBtn.addEventListener("click", function () { openTemplateDetail(key); });
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "danger";
+      delBtn.style.marginLeft = "6px";
+      delBtn.textContent = "Supprimer";
+      delBtn.addEventListener("click", function () {
+        if (!confirm("Supprimer le modèle \"" + tpl.label + "\" ?")) return;
+        delete TEMPLATES[key];
+        renderTemplatesTable();
+      });
+      actionTd.appendChild(detailBtn);
+      actionTd.appendChild(delBtn);
+      tr.appendChild(actionTd);
+
+      templatesTableBody.appendChild(tr);
+    });
+  }
+
+  document.getElementById("manageTemplatesBtn").addEventListener("click", function () {
+    renderTemplatesTable();
+    templatesOverlay.classList.remove("hidden");
+  });
+  document.getElementById("addTemplateBtn").addEventListener("click", function () {
+    var key = "custom_" + Date.now();
+    TEMPLATES[key] = { label: "Nouveau modèle", barcodePrefix: "202", values: {} };
+    renderTemplatesTable();
+  });
+  document.getElementById("closeTemplatesBtn").addEventListener("click", function () {
+    saveTemplates();
+    templatesOverlay.classList.add("hidden");
+  });
+  // Pas de fermeture au clic extérieur ici non plus, pour la même raison.
+
+  // ---------- Modification en détail d'un modèle ----------
+  var templateDetailOverlay = document.getElementById("templateDetailOverlay");
+  var templateDetailTitle = document.getElementById("templateDetailTitle");
+  var templateDetailForm = document.getElementById("templateDetailForm");
+  var currentTemplateKey = null;
+
+  function openTemplateDetail(key) {
+    currentTemplateKey = key;
+    var tpl = TEMPLATES[key];
+    templateDetailTitle.textContent = "Détails du modèle";
+    buildTemplateDetailForm(tpl);
+    templatesOverlay.classList.add("hidden");
+    templateDetailOverlay.classList.remove("hidden");
+  }
+  function closeTemplateDetail() {
+    templateDetailOverlay.classList.add("hidden");
+    templatesOverlay.classList.remove("hidden");
+    currentTemplateKey = null;
+  }
+
+  function buildTemplateDetailForm(tpl) {
+    templateDetailForm.innerHTML = "";
+
+    var help = document.createElement("p");
+    help.className = "group-note";
+    help.textContent = "Ces valeurs sont des réglages techniques de la balance, appliqués automatiquement à chaque nouveau produit créé avec ce modèle. Si vous ne savez pas à quoi correspond un champ, mieux vaut ne pas le changer.";
+    templateDetailForm.appendChild(help);
+
+    var nameFieldset = document.createElement("fieldset");
+    nameFieldset.innerHTML = "<legend>Nom du modèle</legend>";
+    var nameGrid = document.createElement("div");
+    nameGrid.className = "field-grid";
+    var nameWrap = document.createElement("div");
+    nameWrap.className = "field";
+    nameWrap.innerHTML = "<label>Nom</label><input type='text' id='tplfield_label'>";
+    nameGrid.appendChild(nameWrap);
+    nameFieldset.appendChild(nameGrid);
+    templateDetailForm.appendChild(nameFieldset);
+    document.getElementById("tplfield_label").value = tpl.label || "";
+
+    FIELD_GROUPS.forEach(function (group) {
+      var fields = group.fields.filter(function (f) { return TEMPLATE_FIELD_IDS.indexOf(f.id) !== -1; });
+      if (!fields.length) return;
+      var fs = document.createElement("fieldset");
+      fs.innerHTML = "<legend>" + group.title + "</legend>" + (group.note ? "<p class='group-note'>" + group.note + "</p>" : "");
+      var grid = document.createElement("div");
+      grid.className = "field-grid";
+      fields.forEach(function (f) {
+        var wrap = document.createElement("div");
+        wrap.className = "field" + (f.type === "checkbox" ? " checkbox" : "");
+        if (f.type === "checkbox") {
+          wrap.innerHTML = "<input type='checkbox' id='tplfield_" + f.id + "'><label for='tplfield_" + f.id + "'>" + f.label + "</label>";
+        } else {
+          wrap.innerHTML = "<label>" + f.label + "</label><input type='" + f.type + "' id='tplfield_" + f.id + "'>";
+        }
+        grid.appendChild(wrap);
+      });
+      fs.appendChild(grid);
+      templateDetailForm.appendChild(fs);
+    });
+
+    TEMPLATE_FIELD_IDS.forEach(function (id) {
+      var el = document.getElementById("tplfield_" + id);
+      if (!el) return;
+      var field = findField(id);
+      var value = (tpl.values && tpl.values[id] !== undefined) ? tpl.values[id] : (DEFAULT_VALUES[id] !== undefined ? DEFAULT_VALUES[id] : "");
+      if (field.type === "checkbox") el.checked = value === "1";
+      else el.value = value;
+    });
+
+    var actions = document.createElement("div");
+    actions.className = "modal-actions";
+    var cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "secondary";
+    cancelBtn.textContent = "Annuler";
+    cancelBtn.addEventListener("click", closeTemplateDetail);
+    var saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.textContent = "Enregistrer";
+    actions.appendChild(cancelBtn);
+    actions.appendChild(saveBtn);
+    templateDetailForm.appendChild(actions);
+  }
+
+  templateDetailForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!currentTemplateKey) return;
+    var tpl = TEMPLATES[currentTemplateKey];
+    tpl.label = document.getElementById("tplfield_label").value.trim() || tpl.label;
+    if (!tpl.values) tpl.values = {};
+    TEMPLATE_FIELD_IDS.forEach(function (id) {
+      var el = document.getElementById("tplfield_" + id);
+      if (!el) return;
+      var field = findField(id);
+      tpl.values[id] = field.type === "checkbox" ? (el.checked ? "1" : "0") : el.value;
+    });
+    saveTemplates();
+    renderTemplatesTable();
+    closeTemplateDetail();
+  });
+})();
+</script>
+</body>
+</html>
