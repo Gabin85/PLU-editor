@@ -1,6 +1,6 @@
-# app PLUeditor
+# app PLUeditor Avery Berkel
 
-> **⚠️ Ce projet a été entièrement conçu et codé par une intelligence artificielle** (Claude, Anthropic), à la demande et sous la direction d'un utilisateur non-développeur. Aucune ligne de code n'a été écrite manuellement. Testez soigneusement avec vos propres fichiers avant tout usage en production, et gardez toujours une copie de sauvegarde de vos fichiers `.plu` d'origine.
+> **⚠️ Ce projet a été entièrement conçu et codé par une intelligence artificielle** (Claude, Anthropic)
 
 ## À quoi sert ce projet ?
 
@@ -29,7 +29,7 @@ Le bouton **"Guide d'utilisation"** dans `plu-editor.html` détaille aussi cette
 2. Appuyez sur le bouton **POWER / TRIANGLE** pour ouvrir le menu *Manager*, puis validez avec **ENTRÉE**.
 3. Dans le menu de navigation, sélectionnez **6. Sauvegarde USB**.
 4. Puis **1. Sauvegarde fichier**.
-5. Puis **1. Produits**.
+5. Puis **1. Articles**.
 6. Tapez un nom de fichier au clavier et validez avec **ENTRÉE**. Gardez un nom court (8 caractères maximum, sans espace ni accent) : certaines balances refusent les noms trop longs ou trop particuliers.
 7. `CHARGEMENT...` s'affiche jusqu'à la fin de l'opération.
 
